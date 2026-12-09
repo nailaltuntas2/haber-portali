@@ -1,0 +1,514 @@
+// Haber Portalı veritabanı şeması
+// Not: isSample=true olan kayıtlar örnek (demo) verilerdir; yönetim panelinden toplu silinebilir.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Kullanıcılar, roller, oturumlar
+// ---------------------------------------------------------------------------
+
+model Role {
+  id          String   @id @default(cuid())
+  key         String   @unique // SUPER_ADMIN, ADMIN, EDITOR ...
+  name        String
+  description String?
+  permissions String[] // "*" tüm yetkiler
+  isSystem    Boolean  @default(false)
+  users       User[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model User {
+  id               String    @id @default(cuid())
+  email            String    @unique
+  passwordHash     String
+  name             String
+  slug             String    @unique
+  roleId           String
+  role             Role      @relation(fields: [roleId], references: [id])
+  avatarUrl        String?
+  title            String? // unvan / uzmanlık alanı
+  bio              String?
+  socials          Json      @default("{}")
+  isActive         Boolean   @default(true)
+  showAsColumnist  Boolean   @default(false) // köşe yazarları sayfasında görünsün
+  columnistOrder   Int       @default(0)
+  twoFactorSecret  String?
+  twoFactorEnabled Boolean   @default(false)
+  failedLogins     Int       @default(0)
+  lockedUntil      DateTime?
+  lastLoginAt      DateTime?
+  passwordChangedAt DateTime?
+  isSample         Boolean   @default(false)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  sessions         Session[]
+  articles         Article[]  @relation("ArticleAuthor")
+  createdArticles  Article[]  @relation("ArticleCreatedBy")
+  updatedArticles  Article[]  @relation("ArticleUpdatedBy")
+  approvedArticles Article[]  @relation("ArticleApprovedBy")
+  publishedArticles Article[] @relation("ArticlePublishedBy")
+  media            Media[]
+  auditLogs        AuditLog[]
+  videos           Video[]
+  galleries        Gallery[]
+}
+
+model Session {
+  id            String   @id @default(cuid())
+  tokenHash     String   @unique
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  twoFactorDone Boolean  @default(false)
+  ip            String?
+  userAgent     String?
+  expiresAt     DateTime
+  lastSeenAt    DateTime @default(now())
+  createdAt     DateTime @default(now())
+
+  @@index([userId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String // article.create, article.publish ...
+  entityType String?
+  entityId   String?
+  summary    String?
+  details    Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Kategoriler, menü, etiketler
+// ---------------------------------------------------------------------------
+
+model Category {
+  id             String     @id @default(cuid())
+  name           String
+  slug           String     @unique
+  description    String?
+  imageUrl       String?
+  color          String?
+  parentId       String?
+  parent         Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children       Category[] @relation("CategoryTree")
+  order          Int        @default(0)
+  isActive       Boolean    @default(true)
+  seoTitle       String?
+  seoDescription String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  articles       Article[]  @relation("ArticleCategory")
+  subArticles    Article[]  @relation("ArticleSubcategory")
+  videos         Video[]
+  galleries      Gallery[]
+  menuItems      MenuItem[]
+  homeSections   HomeSection[]
+  adSlots        AdSlot[]
+}
+
+enum MenuLocation {
+  HEADER
+  FOOTER
+  MOBILE_BOTTOM
+}
+
+model MenuItem {
+  id           String       @id @default(cuid())
+  label        String
+  location     MenuLocation @default(HEADER)
+  url          String? // sabit bağlantı (ör. /son-dakika)
+  categoryId   String? // kategoriye bağlı menü
+  category     Category?    @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  parentId     String?
+  parent       MenuItem?    @relation("MenuTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children     MenuItem[]   @relation("MenuTree")
+  icon         String?
+  order        Int          @default(0)
+  isActive     Boolean      @default(true)
+  openInNewTab Boolean      @default(false)
+  highlight    Boolean      @default(false)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+}
+
+model Tag {
+  id        String       @id @default(cuid())
+  name      String
+  slug      String       @unique
+  articles  ArticleTag[]
+  createdAt DateTime     @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Haberler
+// ---------------------------------------------------------------------------
+
+enum ArticleStatus {
+  DRAFT
+  REVIEW
+  SCHEDULED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ArticleType {
+  NEWS
+  COLUMN // köşe yazısı
+  INTERVIEW // röportaj
+  SPECIAL_FILE // özel dosya
+}
+
+model Article {
+  id                String        @id @default(cuid())
+  type              ArticleType   @default(NEWS)
+  title             String
+  slug              String        @unique
+  seoTitle          String?
+  summary           String?
+  content           String        @default("")
+  coverImage        String?
+  coverAlt          String?
+  headlineImage     String? // manşete özel görsel
+  headlineTitle     String? // manşete özel başlık
+  categoryId        String?
+  category          Category?     @relation("ArticleCategory", fields: [categoryId], references: [id], onDelete: SetNull)
+  subcategoryId     String?
+  subcategory       Category?     @relation("ArticleSubcategory", fields: [subcategoryId], references: [id], onDelete: SetNull)
+  authorId          String?
+  author            User?         @relation("ArticleAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  source            String?
+  status            ArticleStatus @default(DRAFT)
+  publishedAt       DateTime?
+  contentUpdatedAt  DateTime?
+  isHeadline        Boolean       @default(false)
+  headlineOrder     Int           @default(0)
+  isBreaking        Boolean       @default(false)
+  isFeatured        Boolean       @default(false)
+  isSponsored       Boolean       @default(false)
+  isSpecial         Boolean       @default(false)
+  allowComments     Boolean       @default(true)
+  videoUrl          String?
+  socialTitle       String?
+  socialDescription String?
+  socialImage       String?
+  seoDescription    String?
+  seoKeywords       String?
+  viewCount         Int           @default(0)
+  aiAssisted        Boolean       @default(false) // yapay zekâ ile üretildi/düzenlendi: editör onayı zorunlu
+  isSample          Boolean       @default(false)
+  createdById       String?
+  createdBy         User?         @relation("ArticleCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedById       String?
+  updatedBy         User?         @relation("ArticleUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  approvedById      String?
+  approvedBy        User?         @relation("ArticleApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAt        DateTime?
+  publishedById     String?
+  publishedBy       User?         @relation("ArticlePublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  tags              ArticleTag[]
+  images            ArticleImage[]
+  comments          Comment[]
+  videos            Video[]
+  galleries         Gallery[]
+
+  @@index([status, publishedAt])
+  @@index([categoryId, status, publishedAt])
+  @@index([isHeadline, headlineOrder])
+  @@index([isBreaking])
+  @@index([viewCount])
+}
+
+model ArticleTag {
+  articleId String
+  tagId     String
+  article   Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  tag       Tag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([articleId, tagId])
+}
+
+model ArticleImage {
+  id        String  @id @default(cuid())
+  articleId String
+  article   Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  url       String
+  caption   String?
+  alt       String?
+  order     Int     @default(0)
+}
+
+// ---------------------------------------------------------------------------
+// Medya, video, galeri
+// ---------------------------------------------------------------------------
+
+enum MediaKind {
+  IMAGE
+  VIDEO
+  FILE
+}
+
+model Media {
+  id           String    @id @default(cuid())
+  kind         MediaKind @default(IMAGE)
+  url          String
+  storageKey   String    @unique
+  originalName String?
+  mimeType     String
+  size         Int
+  width        Int?
+  height       Int?
+  alt          String?
+  licenseNote  String? // telif / lisans bilgisi (yüklenen videolar için zorunlu)
+  uploadedById String?
+  uploadedBy   User?     @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime  @default(now())
+}
+
+enum VideoProvider {
+  YOUTUBE
+  VIMEO
+  DAILYMOTION
+  FACEBOOK
+  INSTAGRAM
+  TIKTOK
+  IFRAME
+  UPLOAD
+}
+
+enum VideoStatus {
+  DRAFT
+  PENDING // okuyucu gönderimi, onay bekliyor
+  PUBLISHED
+  UNPUBLISHED
+}
+
+model Video {
+  id              String        @id @default(cuid())
+  title           String
+  slug            String        @unique
+  description     String?
+  thumbnail       String?
+  sourceUrl       String // yapıştırılan bağlantı ya da yüklenen dosya adresi
+  provider        VideoProvider
+  providerVideoId String?
+  embedUrl        String?
+  duration        String?
+  categoryId      String?
+  category        Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  articleId       String?
+  article         Article?      @relation(fields: [articleId], references: [id], onDelete: SetNull)
+  status          VideoStatus   @default(DRAFT)
+  order           Int           @default(0)
+  isFeatured      Boolean       @default(false)
+  viewCount       Int           @default(0)
+  licenseNote     String?
+  submitterName   String?
+  submitterEmail  String?
+  createdById     String?
+  createdBy       User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  isSample        Boolean       @default(false)
+  publishedAt     DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([status, publishedAt])
+}
+
+model Gallery {
+  id          String         @id @default(cuid())
+  title       String
+  slug        String         @unique
+  description String?
+  coverImage  String?
+  categoryId  String?
+  category    Category?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  articleId   String?
+  article     Article?       @relation(fields: [articleId], references: [id], onDelete: SetNull)
+  isPublished Boolean        @default(false)
+  publishedAt DateTime?
+  viewCount   Int            @default(0)
+  createdById String?
+  createdBy   User?          @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  isSample    Boolean        @default(false)
+  images      GalleryImage[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+}
+
+model GalleryImage {
+  id        String  @id @default(cuid())
+  galleryId String
+  gallery   Gallery @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+  url       String
+  caption   String?
+  alt       String?
+  order     Int     @default(0)
+}
+
+// ---------------------------------------------------------------------------
+// Okuyucu etkileşimi
+// ---------------------------------------------------------------------------
+
+enum CommentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SPAM
+}
+
+model Comment {
+  id        String        @id @default(cuid())
+  articleId String
+  article   Article       @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  parentId  String?
+  parent    Comment?      @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   Comment[]     @relation("CommentReplies")
+  name      String
+  email     String?
+  content   String
+  status    CommentStatus @default(PENDING)
+  flagReason String?
+  ipHash    String?
+  createdAt DateTime      @default(now())
+
+  @@index([articleId, status])
+  @@index([status, createdAt])
+}
+
+model NewsletterSubscriber {
+  id          String    @id @default(cuid())
+  email       String    @unique
+  token       String    @unique
+  confirmed   Boolean   @default(false)
+  confirmedAt DateTime?
+  unsubscribed Boolean  @default(false)
+  consentText String?
+  createdAt   DateTime  @default(now())
+}
+
+model DailyVisitor {
+  id          String   @id @default(cuid())
+  day         DateTime @db.Date
+  visitorHash String
+  pageViews   Int      @default(1)
+  lastSeenAt  DateTime @default(now())
+
+  @@unique([day, visitorHash])
+  @@index([lastSeenAt])
+}
+
+// ---------------------------------------------------------------------------
+// Site yönetimi: ayarlar, ana sayfa bölümleri, reklamlar, sabit sayfalar
+// ---------------------------------------------------------------------------
+
+model Setting {
+  key       String   @id // general, seo, integrations, social, comments, headline, breaking, newsletter, cookies, theme
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+enum HomeSectionType {
+  HEADLINE // manşet
+  FEATURED_GRID // büyük görselli haber kartları
+  TODAY_HIGHLIGHTS // günün öne çıkanları
+  LATEST // son eklenenler
+  BREAKING_LIST // son dakika listesi
+  MOST_READ // en çok okunanlar
+  CATEGORY // kategori bloğu (yerel, ekonomi, siyaset, spor, teknoloji...)
+  VIDEOS
+  GALLERIES
+  COLUMNISTS
+  SPECIAL // özel dosyalar ve röportajlar
+  NEWSLETTER
+  SOCIAL
+  AD
+  CUSTOM_HTML
+}
+
+model HomeSection {
+  id         String          @id @default(cuid())
+  type       HomeSectionType
+  title      String
+  categoryId String?
+  category   Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  itemCount  Int             @default(6)
+  layout     String          @default("grid") // grid, list, big-left, carousel
+  accentColor String?
+  background String? // light, dark, tinted
+  config     Json            @default("{}") // ör. { adKey, html, showMoreLink }
+  order      Int             @default(0)
+  isVisible  Boolean         @default(true)
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+}
+
+enum AdType {
+  IMAGE
+  CODE // AdSense / Ad Manager / özel kod
+  VIDEO // video öncesi reklam (yüklenen videolar)
+}
+
+enum AdDevice {
+  ALL
+  DESKTOP
+  MOBILE
+}
+
+model AdSlot {
+  id          String    @id @default(cuid())
+  name        String
+  placement   String // home_top, home_middle, article_inline, article_bottom, sidebar, category_top, mobile_sticky, video_preroll, header
+  type        AdType    @default(IMAGE)
+  imageUrl    String?
+  linkUrl     String?
+  code        String?
+  videoUrl    String?
+  skipAfter   Int       @default(5)
+  device      AdDevice  @default(ALL)
+  categoryId  String?
+  category    Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  isActive    Boolean   @default(true)
+  startsAt    DateTime?
+  endsAt      DateTime?
+  priority    Int       @default(0)
+  impressions Int       @default(0)
+  clicks      Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([placement, isActive])
+}
+
+model Page {
+  id             String   @id @default(cuid())
+  title          String
+  slug           String   @unique
+  content        String   @default("")
+  showInFooter   Boolean  @default(true)
+  order          Int      @default(0)
+  isActive       Boolean  @default(true)
+  seoDescription String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
