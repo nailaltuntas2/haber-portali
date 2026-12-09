@@ -54,7 +54,7 @@ export default async function ArticlesPage({ searchParams }: { searchParams: Pro
     <div>
       <PageHeader title="Haberler" description="Haberleri filtreleyin, düzenleyin ve toplu yönetin." actions={<LinkButton href="/admin/haberler/yeni">+ Yeni haber</LinkButton>} />
       {sp.silindi && <p className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">Haber silindi.</p>}
-      <div className="mb-4 flex flex-wrap gap-1 border-b border-slate-200">
+      <div className="no-scrollbar mb-4 flex gap-1 overflow-x-auto whitespace-nowrap border-b border-slate-200">
         {TABS.map((t) => (
           <Link key={t.key} href={qs({ durum: t.key, sayfa: "" })}
             className={`-mb-px border-b-2 px-3 py-2 text-sm ${(sp.durum ?? "") === t.key ? "border-blue-700 font-semibold text-blue-700" : "border-transparent text-slate-600 hover:text-slate-900"}`}>

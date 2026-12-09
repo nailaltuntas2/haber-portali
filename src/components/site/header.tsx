@@ -47,16 +47,16 @@ export async function Header() {
           </Link>
         </div>
       </div>
-      <nav className="sticky top-0 hidden border-y border-slate-200 bg-white shadow-sm md:block" aria-label="Ana menü">
+      <nav className="sticky top-0 hidden border-y border-slate-200 bg-white shadow-sm [overflow-x:clip] lg:block" aria-label="Ana menü">
         <ul className="mx-auto flex max-w-7xl flex-wrap items-center px-2">
-          {menu.map((m) => (
+          {menu.map((m, idx) => (
             <li key={m.id} className="group relative">
               <Link href={m.href} target={m.newTab ? "_blank" : undefined}
                 className={`block px-2.5 py-2.5 text-[13px] font-bold uppercase tracking-tight transition hover:text-brand ${m.highlight ? "text-brand-accent" : "text-slate-800"}`}>
                 {m.label}{m.children.length > 0 && <span className="ml-0.5 text-[9px]">▾</span>}
               </Link>
               {m.children.length > 0 && (
-                <ul className="invisible absolute left-0 top-full min-w-48 rounded-b-lg border border-slate-200 bg-white py-1 opacity-0 shadow-lg transition group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
+                <ul className={`invisible absolute top-full min-w-48 ${idx > menu.length / 2 ? "right-0" : "left-0"} rounded-b-lg border border-slate-200 bg-white py-1 opacity-0 shadow-lg transition group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100`}>
                   {m.children.map((c) => <li key={c.id}><Link href={c.href} className="block px-4 py-2 text-sm hover:bg-slate-50 hover:text-brand">{c.label}</Link></li>)}
                 </ul>
               )}

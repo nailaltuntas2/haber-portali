@@ -12,7 +12,7 @@ export function MobileMenu({ menu, siteName }: { menu: MenuEntry[]; siteName: st
   useEffect(() => setOpen(false), [path]);
   useEffect(() => { document.body.style.overflow = open ? "hidden" : ""; }, [open]);
   return (
-    <div className="md:hidden">
+    <div className="lg:hidden">
       <button onClick={() => setOpen(true)} aria-label="Menüyü aç" aria-expanded={open} className="flex h-10 w-10 items-center justify-center">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
       </button>

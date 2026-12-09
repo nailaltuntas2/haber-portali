@@ -23,7 +23,7 @@ export default async function CommentsAdmin({ searchParams }: { searchParams: Pr
   return (
     <div>
       <PageHeader title="Yorum moderasyonu" description="Yasaklı kelime filtresi ve onay ayarları Site Ayarları › Yorumlar bölümündedir." />
-      <div className="mb-4 flex gap-1 border-b border-slate-200">
+      <div className="no-scrollbar mb-4 flex gap-1 overflow-x-auto whitespace-nowrap border-b border-slate-200">
         {TABS.map(([k, l]) => (
           <Link key={k} href={`/admin/yorumlar?durum=${k}`} className={`-mb-px border-b-2 px-3 py-2 text-sm ${k === status ? "border-blue-700 font-semibold text-blue-700" : "border-transparent text-slate-600"}`}>
             {l} ({counts.find((c) => c.status === k)?._count._all ?? 0})

@@ -37,10 +37,10 @@ export default async function HeadlinesPage({ searchParams }: { searchParams: Pr
         <Card title={`Manşetteki haberler (${current.length})`}>
           <ol className="space-y-2">
             {current.map((a, i) => (
-              <li key={a.id} className="flex items-center gap-3 rounded-lg border border-slate-200 p-2">
+              <li key={a.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 p-2">
                 <span className="w-6 text-center font-bold text-slate-400">{i + 1}</span>
                 <img src={a.headlineImage || a.coverImage || ""} alt="" className="h-12 w-20 rounded bg-slate-100 object-cover" />
-                <div className="flex-1 text-sm">
+                <div className="min-w-0 flex-1 basis-40 text-sm">
                   <Link href={`/admin/haberler/${a.id}`} className="line-clamp-2 font-medium hover:text-blue-700">{a.headlineTitle || a.title}</Link>
                   <span className="text-xs text-slate-500">{formatDate(a.publishedAt)}</span> {a.status !== "PUBLISHED" && <StatusBadge status={a.status} />}
                 </div>
@@ -56,9 +56,9 @@ export default async function HeadlinesPage({ searchParams }: { searchParams: Pr
           <form className="mb-3"><Input name="q" defaultValue={sp.q} placeholder="Haber ara…" /></form>
           <ul className="space-y-2">
             {candidates.map((a) => (
-              <li key={a.id} className="flex items-center gap-3 rounded-lg border border-slate-200 p-2">
+              <li key={a.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 p-2">
                 <img src={a.coverImage || ""} alt="" className="h-12 w-20 rounded bg-slate-100 object-cover" />
-                <div className="flex-1 text-sm"><p className="line-clamp-2">{a.title}</p><span className="text-xs text-slate-500">{formatDate(a.publishedAt)}</span></div>
+                <div className="min-w-0 flex-1 basis-40 text-sm"><p className="line-clamp-2">{a.title}</p><span className="text-xs text-slate-500">{formatDate(a.publishedAt)}</span></div>
                 <div className="flex gap-1"><Btn id={a.id} op="add" pos="top" label="Başa ekle" /><Btn id={a.id} op="add" label="Sona ekle" /></div>
               </li>
             ))}

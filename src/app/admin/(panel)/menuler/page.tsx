@@ -26,7 +26,7 @@ export default async function MenusPage({ searchParams }: { searchParams: Promis
   return (
     <div>
       <PageHeader title="Menüler" description="Menü öğelerini ekleyin, alt menü oluşturun ve sıralayın. Kategoriye bağlı öğeler kategori adresine gider." />
-      <div className="mb-4 flex gap-1 border-b border-slate-200">
+      <div className="no-scrollbar mb-4 flex gap-1 overflow-x-auto whitespace-nowrap border-b border-slate-200">
         {LOCS.map((l) => (
           <Link key={l.key} href={`/admin/menuler?konum=${l.key}`} className={`-mb-px border-b-2 px-3 py-2 text-sm ${l.key === loc ? "border-blue-700 font-semibold text-blue-700" : "border-transparent text-slate-600"}`}>{l.label}</Link>
         ))}
@@ -85,11 +85,11 @@ export default async function MenusPage({ searchParams }: { searchParams: Promis
 
 function Row({ item, loc }: { item: { id: string; label: string; url: string | null; isActive: boolean; highlight: boolean; category: { name: string; slug: string } | null }; loc: string }) {
   return (
-    <div className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
-      <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
         <MoveButtons model="menuItem" id={item.id} />
         <span className="font-medium">{item.label}</span>
-        <span className="text-xs text-slate-400">{item.category ? `Kategori: /${item.category.slug}` : item.url}</span>
+        <span className="break-all text-xs text-slate-400">{item.category ? `Kategori: /${item.category.slug}` : item.url}</span>
         {!item.isActive && <Badge>Gizli</Badge>}
         {item.highlight && <Badge color="red">Vurgulu</Badge>}
       </div>
