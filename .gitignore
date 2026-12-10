@@ -44,3 +44,7 @@ next-env.d.ts
 # yüklenen dosyalar ve yedekler
 /storage
 /backups
+
+# Windows yerel kurulum (PC-DE-BASLAT.bat)
+/.yerel/
+/GIRIS-BILGILERI.txt
