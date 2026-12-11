@@ -51,6 +51,9 @@ if (-not (Test-Path (Join-Path $NodeK "node.exe"))) {
 }
 $env:PATH = "$NodeK;$env:PATH"
 $Npm = Join-Path $NodeK "npm.cmd"
+$Node = Join-Path $NodeK "node.exe"
+# Araçları npm run yerine doğrudan node ile çağır (yol/izin sorunlarından etkilenmez)
+function Arac($dosya) { & $Node (Join-Path $Kok "node_modules\$dosya") @args }
 
 # 2) Visual C++ çalışma zamanı (PostgreSQL için gerekli; çoğu bilgisayarda zaten var)
 if (-not (Test-Path "$env:windir\System32\vcruntime140.dll") -or -not (Test-Path "$env:windir\System32\msvcp140.dll")) {
@@ -127,12 +130,14 @@ if (-not (Test-Path $kurulu) -or (Get-Item $kilit).LastWriteTime -gt (Get-Item $
 
 # 7) Tablolar ve ilk veriler
 Adim "Veritabanı tabloları güncelleniyor"
-& $Npm run db:migrate
+Arac "prisma\build\index.js" generate
+if ($LASTEXITCODE -ne 0) { Hata "Veritabanı istemcisi hazırlanamadı." }
+Arac "prisma\build\index.js" migrate deploy
 if ($LASTEXITCODE -ne 0) { Hata "Veritabanı tabloları oluşturulamadı." }
 $seedIsaret = Join-Path $Yerel "ilk-veriler-yuklendi"
 if (-not (Test-Path $seedIsaret)) {
   Adim "İlk veriler ve örnek haberler yükleniyor"
-  & $Npm run db:seed "--" --sample
+  Arac "tsx\dist\cli.mjs" "prisma\seed.ts" --sample
   if ($LASTEXITCODE -ne 0) { Hata "İlk veriler yüklenemedi." }
   YaziYaz $seedIsaret "tamam"
 }
@@ -143,7 +148,7 @@ $enYeni = Get-ChildItem -Recurse -File (Join-Path $Kok "src"), (Join-Path $Kok "
   Sort-Object LastWriteTime -Descending | Select-Object -First 1
 if (-not (Test-Path $buildId) -or $enYeni.LastWriteTime -gt (Get-Item $buildId).LastWriteTime -or (Get-Item $kilit).LastWriteTime -gt (Get-Item $buildId).LastWriteTime) {
   Adim "Site derleniyor (birkaç dakika sürebilir)"
-  & $Npm run build
+  Arac "next\dist\bin\next" build
   if ($LASTEXITCODE -ne 0) { Hata "Site derlenemedi." }
 }
 
@@ -157,4 +162,4 @@ Start-Job -ScriptBlock {
   }
 } | Out-Null
 $env:PORT = "3000"
-& $Npm run start "--" -H 127.0.0.1 -p 3000
+Arac "next\dist\bin\next" start -H 127.0.0.1 -p 3000
