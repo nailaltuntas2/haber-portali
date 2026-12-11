@@ -34,13 +34,19 @@ if (-not [Environment]::Is64BitOperatingSystem) { Hata "Bu bilgisayar 32 bit. 64
 if (-not (Get-Command tar.exe -ErrorAction SilentlyContinue)) { Hata "Windows çok eski (tar.exe yok). Windows Update ile Windows 10'u güncelleyin." }
 New-Item -ItemType Directory -Force $Yerel | Out-Null
 
-# 1) Node.js (taşınabilir)
+# 1) Node.js (taşınabilir). Sabit sürüm: denenmiş ve npm 10 ile gelir.
+$NodeSurum = "v22.24.0"
+$NodeIsaret = Join-Path $NodeK "surum.txt"
+if ((Test-Path $NodeK) -and (-not (Test-Path $NodeIsaret) -or (Get-Content $NodeIsaret -Raw).Trim() -ne $NodeSurum)) {
+  Adim "Eski Node.js sürümü kaldırılıyor"
+  Remove-Item -Recurse -Force $NodeK
+  $eskiNM = Join-Path $Kok "node_modules"
+  if (Test-Path $eskiNM) { cmd.exe /c "rmdir /s /q `"$eskiNM`"" | Out-Null }
+}
 if (-not (Test-Path (Join-Path $NodeK "node.exe"))) {
-  Adim "Node.js indiriliyor (bir kez)"
-  $surum = "v24.11.1"
-  try { $surum = ((Invoke-RestMethod "https://nodejs.org/dist/index.json") | Where-Object { $_.version -like "v24.*" } | Select-Object -First 1).version } catch {}
+  Adim "Node.js $NodeSurum indiriliyor (bir kez)"
   $zip = Join-Path $Yerel "node.zip"
-  Indir "https://nodejs.org/dist/$surum/node-$surum-win-x64.zip" $zip
+  Indir "https://nodejs.org/dist/$NodeSurum/node-$NodeSurum-win-x64.zip" $zip
   $gecici = Join-Path $Yerel "node-acilis"
   Remove-Item -Recurse -Force $gecici -ErrorAction SilentlyContinue
   New-Item -ItemType Directory $gecici | Out-Null
@@ -48,6 +54,7 @@ if (-not (Test-Path (Join-Path $NodeK "node.exe"))) {
   if ($LASTEXITCODE -ne 0) { Hata "Node.js arşivi açılamadı." }
   Move-Item (Get-ChildItem $gecici | Select-Object -First 1).FullName $NodeK
   Remove-Item -Recurse -Force $gecici, $zip
+  YaziYaz $NodeIsaret $NodeSurum
 }
 $env:PATH = "$NodeK;$env:PATH"
 $Npm = Join-Path $NodeK "npm.cmd"
@@ -119,13 +126,25 @@ if (-not $calisiyor) {
   if ($LASTEXITCODE -ne 0) { Hata "Veritabanı başlamadı. Ayrıntı: $PgLog" }
 }
 
-# 6) Paketler
+# 6) Paketler: eksik ya da bozuksa sıfırdan kur (en fazla 2 deneme)
+$NM = Join-Path $Kok "node_modules"
 $kilit = Join-Path $Kok "package-lock.json"
-$kurulu = Join-Path $Kok "node_modules\.package-lock.json"
-if (-not (Test-Path $kurulu) -or (Get-Item $kilit).LastWriteTime -gt (Get-Item $kurulu).LastWriteTime) {
-  Adim "Gerekli paketler kuruluyor (ilk seferde birkaç dakika sürer)"
-  & $Npm ci --no-audit --no-fund
-  if ($LASTEXITCODE -ne 0) { Hata "Paketler kurulamadı." }
+$kurulu = Join-Path $NM ".package-lock.json"
+$gerekli = "prisma\build\index.js", "@prisma\client\package.json", "tsx\dist\cli.mjs", "next\dist\bin\next", "typescript\package.json", "tailwindcss\package.json", "sharp\package.json"
+function PaketlerTamam {
+  if (-not (Test-Path $kurulu)) { return $false }
+  if ((Get-Item $kilit).LastWriteTime -gt (Get-Item $kurulu).LastWriteTime) { return $false }
+  foreach ($g in $gerekli) { if (-not (Test-Path (Join-Path $NM $g))) { return $false } }
+  return $true
+}
+$env:NODE_ENV = ""
+$env:npm_config_production = ""
+$env:npm_config_omit = ""
+for ($deneme = 1; -not (PaketlerTamam); $deneme++) {
+  if ($deneme -gt 2) { Hata "Paketler kurulamadı. Antivirüs programı dosyaları engelliyor olabilir." }
+  Adim "Gerekli paketler kuruluyor (birkaç dakika sürer, deneme $deneme)"
+  if (Test-Path $NM) { cmd.exe /c "rmdir /s /q `"$NM`"" | Out-Null }
+  & $Npm ci --no-audit --no-fund --include=dev
 }
 
 # 7) Tablolar ve ilk veriler
