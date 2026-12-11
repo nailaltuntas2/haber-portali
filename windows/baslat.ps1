@@ -112,7 +112,7 @@ $calisiyor = ($LASTEXITCODE -eq 0)
 $ErrorActionPreference = "Stop"
 if (-not $calisiyor) {
   Adim "Veritabanı başlatılıyor"
-  & $Pgctl start -D $PgVeri -l $PgLog -w -o "-p $PgPort" | Out-Host
+  & $Pgctl start -D $PgVeri -l $PgLog -w -o "-p $PgPort"
   if ($LASTEXITCODE -ne 0) { Hata "Veritabanı başlamadı. Ayrıntı: $PgLog" }
 }
 
